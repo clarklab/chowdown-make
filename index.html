@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Chowdown Handwritten Recipe to Markdown Converter</title>
+    <meta name="description" content="Turn your handwritten recipe cards into clean markdown files, from Chowdown.">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Social Share Meta -->
+    <meta property="og:title" content="Recipe Card to Markdown Converter">
+    <meta property="og:description" content="Turn your handwritten recipe cards into clean markdown files.">
+    <meta property="og:image" content="/share-image.png">
+    <meta property="og:url" content="https://make.chowdown.io">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <!-- PWA & Favicon -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3D170B" />
+    <link rel="apple-touch-icon" href="touch-icon.png" />
+    <link rel="icon" href="favicon.ico" type="image/x-icon" />
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://use.typekit.net/htf0jhw.css">
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="script.js"></script>
+  </head>
+  <body>
+    <div class="marquee">
+      <h5>Latest<span class="hidden-on-mobile"> Recipes</span></h5>
+      <div class="marquee-content">
+      </div>
+    </div>
+    <div class="container">
+      <header>
+        <svg width="48" viewBox="0 0 514 633" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M336.379 0.538086C341.621 0.538086 346.633 2.6199 350.333 6.32031C354.033 10.0206 356.115 15.0315 356.115 20.2734V118.951C356.115 129.436 360.278 139.459 367.679 146.859C375.08 154.26 385.102 158.424 395.587 158.424H494.265C499.507 158.424 504.517 160.505 508.218 164.205C511.918 167.905 514 172.917 514 178.159V592.605C514 603.09 509.837 613.113 502.437 620.514C495.036 627.915 485.014 632.077 474.528 632.077H40.3457C18.5282 632.077 0.875 614.421 0.875 592.604V40.0098C0.875 18.1922 18.5288 0.538298 40.3457 0.538086H336.379ZM62 354C62 387.92 88.56 415.44 122 417.52V562H162V417.52C195.44 415.44 222 387.92 222 354V242H190V354H158V242H126V354H94V242H62V354ZM350 242C305.84 242 270 277.84 270 306V434H310V562H350V242Z" fill="rgb(67, 20, 7)"/>
+          <path d="M395.586 48.1006C395.586 37.2309 401.908 34.6873 409.617 42.3965L472.216 104.995C479.925 112.704 477.381 119.026 466.511 119.026L415.321 118.949C404.451 118.949 395.586 110.084 395.586 99.2139V48.1006Z" fill="rgb(67, 20, 7)"/>
+          </svg>
+        <h1>Handwritten Recipe to Markdown Converter</h1>
+        <p>Turn photos and scans of handwritten recipe cards into clean markdown files.</p>
+        <a href="https://chowdown.io">Presented by Chowdown</a>
+      </header>
+
+      <main>
+        <div class="upload-section">
+          <div id="dropZone" class="drop-zone">
+            <div class="drop-zone-content">
+              <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7,10 12,15 17,10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <h3>Drop recipe images here</h3>
+              <p>Click to select files, paste from clipboard with <span class="key">ctrl</span>+<span class="key">v</span> or <a href="#" class="sample-link">see a sample</a>.</p>
+              <input type="file" id="fileInput" multiple accept="image/*" hidden>
+            </div>
+          </div>
+
+          <div id="imagePreview" class="image-preview hidden"></div>
+          
+          <button id="generateBtn" class="generate-btn hidden" disabled>
+            <span class="btn-text">Generate Recipe</span>
+            <span class="btn-loading hidden">
+              <svg class="spinner" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="4" opacity="0.25"/>
+                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+              </svg>
+              <span id="loadingText">Uploading Images</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Feature Callouts -->
+        <div id="featureSection" class="feature-section">
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 12l2 2 4-4"/>
+                  <circle cx="12" cy="12" r="10"/>
+                </svg>
+              </div>
+              <h3>Smart Recognition</h3>
+              <p>Our AI reads handwritten recipes with incredible accuracy, understanding ingredients, measurements, and cooking steps.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="9" y1="9" x2="15" y2="9"/>
+                  <line x1="9" y1="13" x2="15" y2="13"/>
+                  <line x1="9" y1="17" x2="13" y2="17"/>
+                </svg>
+              </div>
+              <h3>Clean Markdown</h3>
+              <p>Get perfectly formatted markdown files that work seamlessly with Jekyll, Hugo, Obsidian, or <a href="https://chowdown.io">Chowdown</a>. File over app!</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+              </div>
+              <h3>Family History</h3>
+              <p>Transform your grandmother's handwritten recipe cards into flat files for easy sharing and easier extra-safe keeping.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="resultSection" class="result-section hidden">
+          <div class="result-header">
+            <h2>Generated Recipe</h2>
+            <div class="result-actions">
+              <button id="copyBtn" class="action-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                Copy
+              </button>
+              <button id="downloadBtn" class="action-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7,10 12,15 17,10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Download
+              </button>
+            </div>
+          </div>
+          <div class="result-content">
+            <pre id="markdownOutput" class="markdown-output"></pre>
+          </div>
+        </div>
+
+        <div id="errorSection" class="error-section hidden">
+          <div class="error-content">
+            <h3>Error</h3>
+            <p id="errorMessage"></p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <div class="footer-content">
+        <p>Cooked with ❤ in the <a href="https://chowdown.io" target="_blank" rel="noopener">Chowdown</a> kitchen by <a href="https://twitter.com/clarklab" target="_blank" rel="noopener">@clarklab</a></p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden">
+      <span id="toastMessage"></span>
+    </div>
+
+    <!-- Image Modal -->
+    <div id="imageModal" class="image-modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <button class="modal-close">&times;</button>
+        <img id="modalImage" src="" alt="Recipe Image" />
+        <div class="modal-caption">
+          <h3 id="modalCaption">Recipe Image</h3>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
