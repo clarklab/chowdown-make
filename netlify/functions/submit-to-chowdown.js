@@ -48,7 +48,7 @@ exports.handler = async (event, context) => {
 
     // GitHub App credentials
     const appId = process.env.GITHUB_APP_ID;
-    const privateKey = process.env.GITHUB_PRIVATE_KEY;
+    let privateKey = process.env.GITHUB_PRIVATE_KEY;
     const installationId = process.env.GITHUB_INSTALLATION_ID;
 
     if (!appId || !privateKey || !installationId) {
@@ -62,12 +62,30 @@ exports.handler = async (event, context) => {
 
     console.log('Authenticating with GitHub App...');
 
+    // Process the private key - handle different formats
+    // Netlify may store it with literal \n or actual newlines
+    if (privateKey.includes('\\n')) {
+      privateKey = privateKey.replace(/\\n/g, '\n');
+    }
+    
+    // Ensure the key has proper formatting
+    if (!privateKey.includes('-----BEGIN')) {
+      console.error('Private key format is invalid - missing BEGIN marker');
+      return {
+        statusCode: 500,
+        headers,
+        body: JSON.stringify({ error: 'GitHub App private key is malformed. Please check the environment variable.' }),
+      };
+    }
+
+    console.log('Private key format validated');
+
     // Authenticate as GitHub App
     const octokit = new Octokit({
       authStrategy: createAppAuth,
       auth: {
         appId: appId,
-        privateKey: privateKey.replace(/\\n/g, '\n'), // Handle escaped newlines
+        privateKey: privateKey,
         installationId: installationId,
       },
     });

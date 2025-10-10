@@ -62,14 +62,28 @@ Under "Repository permissions", set:
 ### GITHUB_PRIVATE_KEY
 - Value: The entire contents of the private key file from Step 2
 - **Important**: Paste the entire key including the header and footer lines
-- Example format:
+- **Critical Format Issue**: The key must be pasted as a multi-line string in Netlify
+  
+**How to paste in Netlify:**
+1. When adding the environment variable in Netlify, click in the value field
+2. Paste the ENTIRE key including `-----BEGIN RSA PRIVATE KEY-----` and `-----END RSA PRIVATE KEY-----`
+3. The key should appear as multiple lines in the Netlify interface
+4. If Netlify converts newlines to `\n`, that's okay - the code handles both formats
+
+- Example format (how it should look in your .pem file):
 ```
 -----BEGIN RSA PRIVATE KEY-----
 MIIEpAIBAAKCAQEA...
-(multiple lines)
+(multiple lines - could be 20-30 lines)
 ...
 -----END RSA PRIVATE KEY-----
 ```
+
+**Troubleshooting:**
+- If you get "secretOrPrivateKey must be an asymmetric key" error, the key format is wrong
+- Make sure you copied the ENTIRE key including the BEGIN and END lines
+- Don't add any extra spaces or characters
+- The key should be exactly as GitHub generated it
 
 4. Click "Save" for each variable
 
