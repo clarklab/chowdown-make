@@ -82,6 +82,33 @@ exports.handler = async (event, context) => {
       privateKey = decodeURIComponent(privateKey);
     }
     
+    // If still no newlines, Netlify stored it as one line with spaces
+    // We need to reconstruct the proper format
+    if (!privateKey.includes('\n')) {
+      console.log('No newlines detected - reconstructing key format');
+      
+      // RSA keys should be split into 64-character lines
+      // First, extract the parts
+      const beginMarker = '-----BEGIN PRIVATE KEY-----';
+      const endMarker = '-----END PRIVATE KEY-----';
+      
+      // Remove the markers and spaces
+      let keyContent = privateKey
+        .replace(beginMarker, '')
+        .replace(endMarker, '')
+        .replace(/\s+/g, ''); // Remove all whitespace
+      
+      // Split into 64-character lines
+      const lines = [];
+      for (let i = 0; i < keyContent.length; i += 64) {
+        lines.push(keyContent.substring(i, i + 64));
+      }
+      
+      // Reconstruct the key with proper formatting
+      privateKey = `${beginMarker}\n${lines.join('\n')}\n${endMarker}`;
+      console.log('Reconstructed key format');
+    }
+    
     // Ensure the key has proper formatting
     if (!privateKey.includes('-----BEGIN')) {
       console.error('Private key format is invalid - missing BEGIN marker');
