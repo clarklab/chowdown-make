@@ -2,5 +2,9 @@
   "name": "recipe-card-converter",
   "version": "1.0.0",
   "description": "A tool to convert handwritten recipe cards into clean markdown files.",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@octokit/auth-app": "^6.0.0",
+    "@octokit/rest": "^20.0.0"
+  }
 } 

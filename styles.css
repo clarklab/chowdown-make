@@ -876,6 +876,40 @@ a{
   font-weight: 600;
 }
 
+/* Submit button specific styling */
+.submit-btn {
+  background: rgb(245, 50, 0) !important;
+  color: white !important;
+  border-color: rgb(245, 50, 0) !important;
+  font-weight: 500;
+}
+
+.submit-btn:hover:not(:disabled) {
+  background: rgb(225, 45, 0) !important;
+  border-color: rgb(225, 45, 0) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(245, 50, 0, 0.2);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Spinner animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
 @media (min-width: 768px) {
   .hidden-on-mobile{
     display: inline;

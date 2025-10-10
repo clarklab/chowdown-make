@@ -15,6 +15,20 @@ exports.handler = async (event, context) => {
     };
   }
 
+  // Handle GET request for testing
+  if (event.httpMethod === 'GET') {
+    const apiKey = process.env.OPENAI_API_KEY;
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({ 
+        message: 'Function is working',
+        apiKeyPresent: !!apiKey,
+        note: 'API key format validation disabled due to Netlify masking'
+      }),
+    };
+  }
+
   // Only allow POST requests
   if (event.httpMethod !== 'POST') {
     return {
@@ -48,6 +62,9 @@ exports.handler = async (event, context) => {
         body: JSON.stringify({ error: 'OpenAI API key not configured' }),
       };
     }
+    
+    // Note: Netlify masks API keys in logs and function environment for security
+    // So we can't validate the format, but we'll proceed with the API call
 
     const template = `---
 
@@ -111,7 +128,7 @@ directions:
             {
               type: "image_url",
               image_url: {
-                url: image.base64
+                url: image.base64.startsWith('data:') ? image.base64 : `data:image/jpeg;base64,${image.base64}`
               }
             }
           ]
@@ -119,6 +136,13 @@ directions:
       ];
 
       console.log(`Processing image ${i + 1} of ${images.length}: ${image.name}`);
+      console.log(`Image size: ${image.base64 ? Math.round(image.base64.length / 1024) : 'unknown'} KB`);
+      console.log('Using model: gpt-4o-mini');
+      
+      // Check if image is too large (OpenAI has limits)
+      if (image.base64 && image.base64.length > 20 * 1024 * 1024) { // 20MB limit
+        throw new Error(`Image ${image.name} is too large (${Math.round(image.base64.length / 1024 / 1024)}MB). Please use a smaller image.`);
+      }
       
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -127,7 +151,7 @@ directions:
           'Authorization': `Bearer ${apiKey}`
         },
         body: JSON.stringify({
-          model: 'gpt-4o',
+          model: 'gpt-4o-mini',
           messages: messages,
           max_tokens: 1500,
           temperature: 0.3,
@@ -139,13 +163,19 @@ directions:
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        console.error('OpenAI API Error:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorData,
+          imageSize: image.base64 ? image.base64.length : 'unknown'
+        });
         throw new Error(errorData.error?.message || `API request failed: ${response.status}`);
       }
 
       const data = await response.json();
       
       if (!data.choices || !data.choices[0] || !data.choices[0].message || !data.choices[0].message.content) {
-        throw new Error('Invalid response from OpenAI API: missing content');
+        throw new Error('AI doesn\'t think there\'s a recipe in this image. Try again?');
       }
       
       let recipeData;

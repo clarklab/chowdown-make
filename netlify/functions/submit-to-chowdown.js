@@ -1,0 +1,211 @@
+const { Octokit } = require('@octokit/rest');
+const { createAppAuth } = require('@octokit/auth-app');
+
+exports.handler = async (event, context) => {
+  // Set CORS headers
+  const headers = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  };
+
+  // Handle preflight OPTIONS request
+  if (event.httpMethod === 'OPTIONS') {
+    return {
+      statusCode: 200,
+      headers,
+      body: '',
+    };
+  }
+
+  // Only allow POST requests
+  if (event.httpMethod !== 'POST') {
+    return {
+      statusCode: 405,
+      headers,
+      body: JSON.stringify({ error: 'Method not allowed' }),
+    };
+  }
+
+  try {
+    const { recipe, imageData } = JSON.parse(event.body);
+    
+    if (!recipe || !recipe.markdown || !recipe.filename) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ error: 'Recipe data is required (markdown and filename)' }),
+      };
+    }
+
+    if (!imageData || !imageData.base64 || !imageData.name) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ error: 'Image data is required (base64 and name)' }),
+      };
+    }
+
+    // GitHub App credentials
+    const appId = process.env.GITHUB_APP_ID;
+    const privateKey = process.env.GITHUB_PRIVATE_KEY;
+    const installationId = process.env.GITHUB_INSTALLATION_ID;
+
+    if (!appId || !privateKey || !installationId) {
+      console.error('Missing GitHub App credentials');
+      return {
+        statusCode: 500,
+        headers,
+        body: JSON.stringify({ error: 'GitHub App not configured. Please contact the administrator.' }),
+      };
+    }
+
+    console.log('Authenticating with GitHub App...');
+
+    // Authenticate as GitHub App
+    const octokit = new Octokit({
+      authStrategy: createAppAuth,
+      auth: {
+        appId: appId,
+        privateKey: privateKey.replace(/\\n/g, '\n'), // Handle escaped newlines
+        installationId: installationId,
+      },
+    });
+
+    const owner = 'clarklab';
+    const repo = 'chowdown';
+    const branch = 'gh-pages'; // Chowdown uses gh-pages branch
+
+    console.log(`Creating submission for recipe: ${recipe.filename}`);
+
+    // Get the default branch reference
+    const { data: refData } = await octokit.git.getRef({
+      owner,
+      repo,
+      ref: `heads/${branch}`,
+    });
+
+    const baseSha = refData.object.sha;
+    console.log(`Base branch SHA: ${baseSha}`);
+
+    // Create a unique branch name for this PR
+    const timestamp = Date.now();
+    const branchName = `recipe-submission-${recipe.filename.replace('.md', '')}-${timestamp}`;
+
+    // Create new branch
+    await octokit.git.createRef({
+      owner,
+      repo,
+      ref: `refs/heads/${branchName}`,
+      sha: baseSha,
+    });
+
+    console.log(`Created branch: ${branchName}`);
+
+    // Prepare image filename (remove extension from recipe filename and add image extension)
+    const recipeNameWithoutExt = recipe.filename.replace('.md', '');
+    const imageExtension = imageData.name.split('.').pop();
+    const imageFilename = `${recipeNameWithoutExt}.${imageExtension}`;
+
+    // Update recipe markdown to reference the correct image filename
+    let updatedMarkdown = recipe.markdown;
+    const imageLineMatch = updatedMarkdown.match(/^image:\s*(.+)$/m);
+    if (imageLineMatch) {
+      updatedMarkdown = updatedMarkdown.replace(
+        /^image:\s*(.+)$/m,
+        `image: ${imageFilename}`
+      );
+    }
+
+    // Extract base64 data (remove data URL prefix if present)
+    let base64Content = imageData.base64;
+    if (base64Content.includes(',')) {
+      base64Content = base64Content.split(',')[1];
+    }
+
+    // Upload image to /images/ folder
+    console.log(`Uploading image: images/${imageFilename}`);
+    await octokit.repos.createOrUpdateFileContents({
+      owner,
+      repo,
+      path: `images/${imageFilename}`,
+      message: `Add image for ${recipe.title || recipeNameWithoutExt}`,
+      content: base64Content,
+      branch: branchName,
+    });
+
+    // Upload recipe markdown to /_recipes/ folder
+    console.log(`Uploading recipe: _recipes/${recipe.filename}`);
+    await octokit.repos.createOrUpdateFileContents({
+      owner,
+      repo,
+      path: `_recipes/${recipe.filename}`,
+      message: `Add recipe: ${recipe.title || recipeNameWithoutExt}`,
+      content: Buffer.from(updatedMarkdown).toString('base64'),
+      branch: branchName,
+    });
+
+    // Create pull request
+    const prTitle = `New Recipe: ${recipe.title || recipeNameWithoutExt}`;
+    const prBody = `## New Recipe Submission
+
+**Recipe:** ${recipe.title || recipeNameWithoutExt}
+**Submitted by:** [make.chowdown.io](https://make.chowdown.io)
+
+This recipe was automatically generated and submitted from the Recipe Card Converter tool.
+
+### Files Added:
+- \`_recipes/${recipe.filename}\`
+- \`images/${imageFilename}\`
+
+Please review the recipe content and image before merging.`;
+
+    console.log('Creating pull request...');
+    const { data: prData } = await octokit.pulls.create({
+      owner,
+      repo,
+      title: prTitle,
+      head: branchName,
+      base: branch,
+      body: prBody,
+    });
+
+    console.log(`Pull request created: ${prData.html_url}`);
+
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({
+        success: true,
+        message: 'Recipe submitted successfully!',
+        pullRequestUrl: prData.html_url,
+        pullRequestNumber: prData.number,
+      }),
+    };
+
+  } catch (error) {
+    console.error('Error submitting recipe:', error);
+    
+    // Provide more specific error messages
+    let errorMessage = 'Failed to submit recipe';
+    if (error.status === 401) {
+      errorMessage = 'GitHub authentication failed. Please contact the administrator.';
+    } else if (error.status === 403) {
+      errorMessage = 'Permission denied. The GitHub App may not have the required permissions.';
+    } else if (error.status === 404) {
+      errorMessage = 'Repository not found or GitHub App not installed.';
+    } else if (error.message) {
+      errorMessage = error.message;
+    }
+
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({
+        error: errorMessage,
+        details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+      }),
+    };
+  }
+};
+

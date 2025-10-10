@@ -209,8 +209,23 @@ class RecipeGenerator {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `Function request failed: ${response.status}`);
+      console.error('Function response error:', {
+        status: response.status,
+        statusText: response.statusText,
+        url: response.url
+      });
+      
+      const responseText = await response.text().catch(() => '');
+      console.error('Response body:', responseText);
+      
+      let errorData = {};
+      try {
+        errorData = JSON.parse(responseText);
+      } catch (e) {
+        console.error('Could not parse error response as JSON');
+      }
+      
+      throw new Error(errorData.error || `Function request failed: ${response.status} - ${responseText}`);
     }
 
     const data = await response.json();
@@ -285,6 +300,13 @@ class RecipeGenerator {
             <p class="recipe-source">Generated from: ${recipe.originalImage}</p>
           </div>
           <div class="result-actions">
+            <button class="action-btn submit-btn" data-index="${index}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 2L11 13"/>
+                <path d="M22 2l-7 20-4-9-9-4 20-7z"/>
+              </svg>
+              Submit to Chowdown
+            </button>
             <button class="action-btn copy-btn" data-index="${index}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
@@ -355,7 +377,14 @@ class RecipeGenerator {
     // Store recipes for copy/download functionality
     this.currentRecipes = recipes;
     
-    // Add event listeners for copy and download buttons
+    // Add event listeners for submit, copy and download buttons
+    this.resultSection.querySelectorAll('.submit-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const index = parseInt(e.currentTarget.dataset.index);
+        this.submitToChowdown(index);
+      });
+    });
+    
     this.resultSection.querySelectorAll('.copy-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const index = parseInt(e.currentTarget.dataset.index);
@@ -548,7 +577,7 @@ Recipe scanned from PXL_20250610_204107471.jpg.`,
   }
 
   showToast(message, type = 'success') {
-    this.toastMessage.textContent = message;
+    this.toastMessage.innerHTML = message;
     this.toast.className = `toast ${type === 'error' ? 'error' : ''}`;
     this.toast.classList.add('show');
     
@@ -574,6 +603,83 @@ Recipe scanned from PXL_20250610_204107471.jpg.`,
     setTimeout(() => {
       this.imageModal.classList.add('hidden');
     }, 300);
+  }
+
+  async submitToChowdown(index) {
+    if (!this.currentRecipes || !this.currentRecipes[index]) return;
+    
+    const recipe = this.currentRecipes[index];
+    const originalImage = this.images.find(img => img.name === recipe.originalImage);
+    
+    if (!originalImage) {
+      this.showToast('Error: Original image not found', 'error');
+      return;
+    }
+
+    // Find the submit button for this recipe
+    const submitBtn = this.resultSection.querySelector(`.submit-btn[data-index="${index}"]`);
+    const originalText = submitBtn.innerHTML;
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <svg class="spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+      </svg>
+      Submitting...
+    `;
+
+    try {
+      const response = await fetch('/.netlify/functions/submit-to-chowdown', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          recipe: {
+            filename: recipe.filename,
+            title: recipe.title,
+            markdown: recipe.markdown,
+          },
+          imageData: {
+            base64: originalImage.base64,
+            name: originalImage.name,
+          }
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Submission failed');
+      }
+
+      // Success! Update button to show success state
+      submitBtn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        Submitted!
+      `;
+      
+      this.showToast(
+        `Recipe submitted! <a href="${data.pullRequestUrl}" target="_blank" style="color: inherit; text-decoration: underline;">View PR #${data.pullRequestNumber}</a>`,
+        'success'
+      );
+
+      // Reset button after 3 seconds
+      setTimeout(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }, 3000);
+
+    } catch (error) {
+      console.error('Error submitting to Chowdown:', error);
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalText;
+      this.showToast(`Submission failed: ${error.message}`, 'error');
+    }
   }
 
   async downloadAllRecipes() {
