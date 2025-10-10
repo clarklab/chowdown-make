@@ -179,9 +179,23 @@ exports.handler = async (event, context) => {
 
     // Extract base64 data (remove data URL prefix if present)
     let base64Content = imageData.base64;
+    
+    console.log('Image data type:', typeof base64Content);
+    console.log('Image data length:', base64Content ? base64Content.length : 'null');
+    console.log('Image data starts with:', base64Content ? base64Content.substring(0, 50) : 'null');
+    
     if (base64Content.includes(',')) {
+      console.log('Removing data URL prefix');
       base64Content = base64Content.split(',')[1];
     }
+    
+    // Validate base64 content
+    if (!base64Content || base64Content.length < 100) {
+      throw new Error(`Invalid base64 image data: length ${base64Content ? base64Content.length : 0}`);
+    }
+    
+    console.log('Base64 content length after processing:', base64Content.length);
+    console.log('Base64 content starts with:', base64Content.substring(0, 50));
 
     // Upload image to /images/ folder
     console.log(`Uploading image: images/${imageFilename}`);

@@ -185,10 +185,18 @@ directions:
         throw new Error(`Failed to parse OpenAI response as JSON: ${parseError.message}`);
       }
       
+      // Clean up the markdown to fix YAML formatting issues
+      // Remove leading spaces from YAML frontmatter keys
+      let cleanedMarkdown = recipeData.markdown;
+      if (cleanedMarkdown) {
+        // Fix lines that start with spaces before key YAML fields
+        cleanedMarkdown = cleanedMarkdown.replace(/^\s+(tags|ingredients|directions|image|title|layout|imagecredit):/gm, '$1:');
+      }
+      
       recipes.push({
         filename: recipeData.filename || `recipe-${i + 1}.md`,
         title: recipeData.title || `Recipe ${i + 1}`,
-        markdown: recipeData.markdown,
+        markdown: cleanedMarkdown,
         originalImage: image.name
       });
     }
