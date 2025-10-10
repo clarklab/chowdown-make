@@ -63,9 +63,23 @@ exports.handler = async (event, context) => {
     console.log('Authenticating with GitHub App...');
 
     // Process the private key - handle different formats
+    // Log key info for debugging (first/last chars only for security)
+    console.log('Private key length:', privateKey.length);
+    console.log('Private key starts with:', privateKey.substring(0, 30));
+    console.log('Private key ends with:', privateKey.substring(privateKey.length - 30));
+    console.log('Contains actual newlines:', privateKey.includes('\n'));
+    console.log('Contains literal \\n:', privateKey.includes('\\n'));
+    
     // Netlify may store it with literal \n or actual newlines
     if (privateKey.includes('\\n')) {
+      console.log('Converting literal \\n to actual newlines');
       privateKey = privateKey.replace(/\\n/g, '\n');
+    }
+    
+    // Also try handling if it's URL encoded
+    if (privateKey.includes('%0A')) {
+      console.log('Converting URL-encoded newlines');
+      privateKey = decodeURIComponent(privateKey);
     }
     
     // Ensure the key has proper formatting
@@ -79,6 +93,7 @@ exports.handler = async (event, context) => {
     }
 
     console.log('Private key format validated');
+    console.log('After processing - contains newlines:', privateKey.includes('\n'));
 
     // Authenticate as GitHub App
     const octokit = new Octokit({
