@@ -107,7 +107,7 @@ directions:
           3. Don't make up ingredients or steps that aren't shown
           4. If no description is visible, use "Recipe scanned from [image file name]."
           5. Use appropriate tags based on the type of recipe (e.g., appetizers, mains, desserts, sides, soups, etc.)
-          6. Keep ingredient quantities and measurements as shown in the image
+          6. Keep ingredient quantities and measurements as shown in the image, but convert metric to imperial if possible (with considerations for common sizes like cups, tablespoons, teaspoons, etc.)
           7. Preserve the exact markdown structure with proper spacing and formatting
           8. Create a simple, descriptive filename based on the recipe title (lowercase, hyphens instead of spaces, no special characters)
           9. **IMPORTANT**: If the recipe card includes a date or person's name, include that information in the title (e.g., "Grandma's Apple Pie (1962)" or "Mom's Chocolate Cake - Christmas 1985")
