@@ -332,8 +332,34 @@ class RecipeGenerator {
                 src="${originalImage ? originalImage.base64 : ''}" 
                 alt="${recipe.originalImage}" 
                 class="clickable-image"
+                data-index="${index}"
                 data-filename="${recipe.originalImage}"
               />
+              <div class="image-swap-controls">
+                <input 
+                  type="file" 
+                  id="swap-image-${index}" 
+                  class="swap-image-input" 
+                  accept="image/*" 
+                  style="display: none;"
+                  data-index="${index}"
+                />
+                <button class="swap-photo-btn" data-index="${index}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                  </svg>
+                  Swap Photo
+                </button>
+                <div class="swapped-indicator" data-index="${index}" style="display: none;">
+                  <span class="badge">Using custom photo</span>
+                  <button class="revert-photo-btn" data-index="${index}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                    </svg>
+                    Revert to Original
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="recipe-text">
               <div class="recipe-text-header">
@@ -396,6 +422,28 @@ class RecipeGenerator {
       btn.addEventListener('click', (e) => {
         const index = parseInt(e.currentTarget.dataset.index);
         this.downloadRecipe(index);
+      });
+    });
+
+    // Add event listeners for swap photo functionality
+    this.resultSection.querySelectorAll('.swap-photo-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const index = parseInt(e.currentTarget.dataset.index);
+        document.getElementById(`swap-image-${index}`).click();
+      });
+    });
+
+    this.resultSection.querySelectorAll('.swap-image-input').forEach(input => {
+      input.addEventListener('change', (e) => {
+        const index = parseInt(e.currentTarget.dataset.index);
+        this.handleSwapPhoto(e.target.files[0], index);
+      });
+    });
+
+    this.resultSection.querySelectorAll('.revert-photo-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const index = parseInt(e.currentTarget.dataset.index);
+        this.revertToOriginalPhoto(index);
       });
     });
     
@@ -605,15 +653,97 @@ Recipe scanned from PXL_20250610_204107471.jpg.`,
     }, 300);
   }
 
-  async submitToChowdown(index) {
+  async handleSwapPhoto(file, index) {
+    if (!file || !file.type.startsWith('image/')) {
+      this.showToast('Please select a valid image file', 'error');
+      return;
+    }
+
+    try {
+      const base64 = await this.fileToBase64(file);
+      
+      // Store the swapped image data
+      if (!this.currentRecipes[index].swappedImage) {
+        this.currentRecipes[index].swappedImage = {};
+      }
+      
+      this.currentRecipes[index].swappedImage = {
+        base64: base64,
+        name: file.name,
+        size: file.size,
+        type: file.type
+      };
+
+      // Update the UI
+      const imageElement = this.resultSection.querySelector(`.clickable-image[data-index="${index}"]`);
+      if (imageElement) {
+        imageElement.src = base64;
+      }
+
+      // Show the swapped indicator and hide the swap button
+      const swapBtn = this.resultSection.querySelector(`.swap-photo-btn[data-index="${index}"]`);
+      const indicator = this.resultSection.querySelector(`.swapped-indicator[data-index="${index}"]`);
+      
+      if (swapBtn) swapBtn.style.display = 'none';
+      if (indicator) indicator.style.display = 'flex';
+
+      this.showToast(`Photo swapped! Using ${file.name} (${Math.round(file.size / 1024)}KB)`);
+    } catch (error) {
+      console.error('Error swapping photo:', error);
+      this.showToast('Error swapping photo: ' + error.message, 'error');
+    }
+  }
+
+  revertToOriginalPhoto(index) {
     if (!this.currentRecipes || !this.currentRecipes[index]) return;
-    
+
     const recipe = this.currentRecipes[index];
     const originalImage = this.images.find(img => img.name === recipe.originalImage);
     
     if (!originalImage) {
       this.showToast('Error: Original image not found', 'error');
       return;
+    }
+
+    // Remove swapped image data
+    delete this.currentRecipes[index].swappedImage;
+
+    // Update the UI back to original
+    const imageElement = this.resultSection.querySelector(`.clickable-image[data-index="${index}"]`);
+    if (imageElement) {
+      imageElement.src = originalImage.base64;
+    }
+
+    // Hide the indicator and show the swap button
+    const swapBtn = this.resultSection.querySelector(`.swap-photo-btn[data-index="${index}"]`);
+    const indicator = this.resultSection.querySelector(`.swapped-indicator[data-index="${index}"]`);
+    
+    if (swapBtn) swapBtn.style.display = 'flex';
+    if (indicator) indicator.style.display = 'none';
+
+    // Clear the file input
+    const fileInput = document.getElementById(`swap-image-${index}`);
+    if (fileInput) fileInput.value = '';
+
+    this.showToast('Reverted to original photo');
+  }
+
+  async submitToChowdown(index) {
+    if (!this.currentRecipes || !this.currentRecipes[index]) return;
+    
+    const recipe = this.currentRecipes[index];
+    
+    // Use swapped image if available, otherwise use original
+    let imageToSubmit;
+    if (recipe.swappedImage) {
+      imageToSubmit = recipe.swappedImage;
+    } else {
+      const originalImage = this.images.find(img => img.name === recipe.originalImage);
+      if (!originalImage) {
+        this.showToast('Error: Original image not found', 'error');
+        return;
+      }
+      imageToSubmit = originalImage;
     }
 
     // Find the submit button for this recipe
@@ -642,8 +772,8 @@ Recipe scanned from PXL_20250610_204107471.jpg.`,
             markdown: recipe.markdown,
           },
           imageData: {
-            base64: originalImage.base64,
-            name: originalImage.name,
+            base64: imageToSubmit.base64,
+            name: imageToSubmit.name,
           }
         })
       });
